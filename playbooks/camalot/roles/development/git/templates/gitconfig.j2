@@ -1,5 +1,4 @@
 [alias]
-
   whoami = !"echo \"$(git config user.name) <$(git config user.email)>\""
 
   # View abbreviated SHA, description, and history graph of the latest 20 commits
@@ -77,7 +76,6 @@
   squashr = "!f(){ git rebase -i HEAD~${1}; }; f"
 
 [apply]
-
   # Detect whitespace errors when applying a patch
   whitespace = fix
 
@@ -102,32 +100,27 @@
   symlinks = true
 
 [color]
-
   # Use colors in Git commands that are capable of colored output when
   # outputting to the terminal. (This is the default setting in Git  1.8.4.)
   ui = auto
 
 [color "branch"]
-
   current = yellow reverse
   local = yellow
   remote = green
 
 [color "diff"]
-
   meta = yellow bold
   frag = magenta bold
   old = red
   new = green
 
 [color "status"]
-
   added = yellow
   changed = green
   untracked = cyan
 
 [diff]
-
   # Detect copies as well as renames
   renames = copies
   # Enable an experimental heuristic that shifts the hunk boundary in an
@@ -135,41 +128,42 @@
   indentHeuristic = true
 
 [diff "bin"]
-
   # Use `hexdump` to diff binary files
   textconv = hexdump -v -C
 
 [help]
-
   # Automatically correct and execute mistyped commands
   autocorrect = 1
 
 [merge]
-
   # Include summaries of merged commits in newly created merge commit messages
   log = true
 
 [push]
-
   default = current
   followTags = true
 
-{% set user_name = git.user.name | default('') %}
-{% set user_email = git.user.email | default('') %}
-{% if user_name and user_email %}
+[pager]
+  branch = false
+
+[init]
+  defaultBranch = {{ git.init.default_branch | default('main') }}
+
+{% set user_name = git.user.name | default('') -%}
+{%- set user_email = git.user.email | default('') -%}
+{%- if user_name and user_email -%}
 [user]
   name = {{ user_name }}
   email = {{ user_email }}
-{% if git.user.signingkey is defined and git.user.signingkey | length > 0 %}
-{% set key_type = git.user.signingkey_format | default('ssh') %}
+{%- if git.user.signingkey is defined and git.user.signingkey | length > 0 -%}
+{%- set key_type = git.user.signingkey_format | default('ssh') %}
   signingkey = {{ git.user.signingkey }}
 [gpg]
   format = {{ key_type }}
 [commit]
   gpgsign = true
-{% endif %}
-
-{% endif %}
+{% endif -%}
+{%- endif %}
 
 [url "git@github.com:"]
   insteadOf = "gh:"
@@ -187,18 +181,27 @@
 [url "git://gist.github.com/"]
   insteadOf = "gist:"
 
-[pager]
-  branch = false
-
+{% if git.ssh_rewrite | default(false) %}
 [url "ssh://git@github.com"]
   insteadOf = "https://github.com"
+  insteadOf = "git://git@github.com"
+{% endif -%}
 
-{% for profile in git.profiles | default([]) %}
-{% for gitdir in profile.gitdirs %}
+{%- for rw in git.rewrites | default([]) -%}
+{%- if rw.insteadOf is iterable and rw.insteadOf is not string -%}
+{%- for io in rw.insteadOf %}
+[url "{{ rw.url }}"]
+  insteadOf = "{{ io }}"
+{%- endfor %}
+{%- else %}
+[url "{{ rw.url }}"]
+  insteadOf = "{{ rw.insteadOf }}"
+{%- endif %}
+{%- endfor -%}
+
+{%- for profile in git.profiles | default([]) -%}
+{%- for gitdir in profile.gitdirs %}
 [includeIf "{{ gitdir }}"]
   path = ~/.gitconfig-{{ profile.name }}
-{% endfor %}
-{% endfor %}
-
-[init]
-  defaultBranch = {{ git.init.default_branch | default('main') }}
+{%- endfor -%}
+{%- endfor %}

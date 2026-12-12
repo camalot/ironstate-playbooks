@@ -1,15 +1,20 @@
 # URL shorthands — enterprise hosts/orgs (managed)
-{% for ent in enterprise | default([]) %}
-{% for org in ent.orgs | default([]) %}
+{%- set target_host = "github.com" -%}
+{%- set target_port = 22 -%}
+
+{%- for ent in enterprise | default([]) %}
+{%- for org in ent.orgs | default([]) %}
 [url "git@{{ ent.host }}:{{ org }}/"]
-  insteadOf = "git@github.com:{{ org }}/"
-{% endfor %}
-{% endfor %}
+  insteadOf = "git@{{ ent.hostname | default(target_host) }}:{{ ent.ssh_port | default(target_port) }}/{{ org }}/"
+  insteadOf = "git@{{ ent.hostname | default(target_host) }}:/{{ org }}/"
+  insteadOf = "git@{{ ent.hostname | default(target_host) }}/{{ org }}/"
+{% endfor -%}
+{%- endfor %}
 
 # Enforce SSH — enterprise hosts/orgs (managed)
 {% for ent in enterprise | default([]) %}
-{% for org in ent.orgs | default([]) %}
-[url "ssh://git@{{ ent.host }}/{{ org }}"]
-  insteadOf = "https://github.com/{{ org }}"
-{% endfor %}
-{% endfor %}
+{%- for org in ent.orgs | default([]) -%}
+[url "ssh://git@{{ ent.host }}:{{ ent.ssh_port | default(target_port) }}/{{ org }}"]
+  insteadOf = "https://{{ ent.hostname | default(target_host) }}/{{ org }}"
+{% endfor -%}
+{%- endfor %}

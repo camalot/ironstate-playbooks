@@ -24,6 +24,7 @@ tasks:
       fail_msg: "PowerShell is not installed or not properly configured on Windows"
 
   - name: Set default shell for SSH on Windows
+    continue_on_error: true
     registry:
       path: HKLM:\SOFTWARE\OpenSSH
       state: present

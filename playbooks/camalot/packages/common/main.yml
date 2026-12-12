@@ -39,16 +39,16 @@ tasks:
       package: GBerghoff/envdiff
       state: ${{ package.state }}
       args:
-        - --to="${{ facts.local_bin_path }}"
-        - --asset="${{ facts.os_family == 'windows' | ternary('.zip', '.tar.gz') }}"
+        - "--to=${{ facts.local_bin_path }}"
+        - "--asset=${{ (facts.os_family == 'windows') | ternary('.zip', '.tar.gz') }}"
 
   - name: Install Envfetch
     xget:
       package: ankddev/envfetch
       state: ${{ package.state }}
       args:
-        - --to="${{ facts.local_bin_path }}"
-        - --asset="${{ facts.os_family == 'windows' | ternary('.zip', '.tar.gz') }}"
+        - "--to=${{ facts.local_bin_path }}"
+        - "--asset=${{ (facts.os_family == 'windows') | ternary('.zip', '.tar.gz') }}"
         - --binary=${{ join('envfetch') | extension('exe') }}
 
   - name: Install Envx
