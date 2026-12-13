@@ -47,7 +47,7 @@ vars:
       stable: true
       intelligent: true
 
-    tabby: true
+    tabby: false
 tasks:
 
   - name: Include base host configuration

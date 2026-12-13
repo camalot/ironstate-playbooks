@@ -185,12 +185,13 @@
 [url "ssh://git@github.com"]
   insteadOf = "https://github.com"
   insteadOf = "git://git@github.com"
+  insteadOf = "git@github.com"
 {% endif -%}
 
 {%- for rw in git.rewrites | default([]) -%}
 {%- if rw.insteadOf is iterable and rw.insteadOf is not string -%}
-{%- for io in rw.insteadOf %}
 [url "{{ rw.url }}"]
+{%- for io in rw.insteadOf %}
   insteadOf = "{{ io }}"
 {%- endfor %}
 {%- else %}
