@@ -51,3 +51,20 @@ tasks:
         vars:
           enterprise: ${{ github.enterprise | default([]) }}
       dest: ~/.gitconfig
+
+  - name: Render rewrites gitconfig
+    tags: 
+      - git
+      - development
+      - development.git
+    when: 
+      - git.rewrites is defined
+      - git.ssh_rewrite | default(false)
+    blockinfile:
+      state: ${{ git | enabled() | ternary("present", "absent") }}
+      template:
+        src: templates/gitconfig.rewrites.j2
+        engine: jinja
+        vars:
+          git: ${{ git | default({}) }}
+      dest: ~/.gitconfig

@@ -1,0 +1,30 @@
+{%- set ssh_rewrite = git.ssh_rewrite | default(false) -%}
+{%- for rw in git.rewrites | default([]) -%}
+{%- if rw.url is defined and rw.insteadOf is defined %}
+{%- if rw.insteadOf is iterable and rw.insteadOf is not string %}
+[url "{{ rw.url }}"]
+{%- for io in rw.insteadOf %}
+  insteadOf = "{{ io }}"
+{%- endfor %}
+{%- else %}
+[url "{{ rw.url }}"]
+  insteadOf = "{{ rw.insteadOf }}"
+{%- endif %}
+{%- elif ssh_rewrite and rw.host is defined %}
+{%- set rewrite_port = rw.port | default(22) %}
+[url "ssh://git@{{ rw.host }}:{{ rewrite_port }}/"]
+  insteadOf = "https://{{ rw.host }}/"
+  insteadOf = "git://{{ rw.host }}/"
+{%- if rewrite_port != 22 and rewrite_port != '22' and rewrite_port is defined %}
+  insteadOf = "git@{{ rw.host }}:"
+  insteadOf = "ssh://git@{{ rw.host }}/"
+{%- endif %}
+{%- endif %}
+{%- endfor -%}
+
+{% if ssh_rewrite %}
+
+[url "ssh://git@github.com:22/"]
+  insteadOf = "https://github.com/"
+  insteadOf = "git://github.com/"
+{% endif %}

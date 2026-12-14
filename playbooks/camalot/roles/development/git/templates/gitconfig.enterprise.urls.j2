@@ -1,30 +1,17 @@
 
-{% for ent in enterprise | default([]) %}
+{%- for ent in enterprise | default([]) %}
 {%- set target_host = ent.hostname | default("github.com") -%}
 {%- set target_port = ent.ssh_port | default(22) -%}
-{%- for org in ent.orgs | default([]) -%}
-{%- set ent_hosts = [ent.host, target_host] %}
+{%- for org in ent.orgs | default([]) %}
 # Enforce SSH for enterprise org: {{ org }}
 [url "ssh://git@{{ ent.host }}:{{ target_port }}/{{ org }}/"]
-{%- for host in ent_hosts %}
-  insteadOf = "ssh://git@{{ host }}:{{ target_port }}/{{ org }}"
-  insteadOf = "ssh://git@{{ host }}:/{{ org }}/"
-  insteadOf = "ssh://git@{{ host }}:/{{ org }}"
-  insteadOf = "ssh://git@{{ host }}/{{ org }}/"
-  insteadOf = "ssh://git@{{ host }}/{{ org }}"
-  insteadOf = "git://git@{{ host }}/{{ org }}/"
-  insteadOf = "git://git@{{ host }}/{{ org }}"
-  insteadOf = "git://git@{{ host }}:{{ target_port }}/{{ org }}/"
-  insteadOf = "git://git@{{ host }}:{{ target_port }}/{{ org }}"
-  insteadOf = "git://git@{{ host }}:/{{ org }}/"
-  insteadOf = "git://git@{{ host }}:/{{ org }}"
-  insteadOf = "git@{{ host }}:{{ target_port }}/{{ org }}/"
-  insteadOf = "git@{{ host }}:{{ target_port }}/{{ org }}"
-  insteadOf = "git@{{ host }}:/{{ org }}/"
-  insteadOf = "git@{{ host }}:/{{ org }}"
-  insteadOf = "git@{{ host }}/{{ org }}/"
-  insteadOf = "git@{{ host }}/{{ org }}"
-{%- endfor %}
+  insteadOf = "https://{{ target_host }}/{{ org }}/"
+  insteadOf = "git://{{ target_host }}/{{ org }}/"
+  insteadOf = "ssh://git@{{ target_host }}/{{ org }}/"
+  insteadOf = "git@{{ target_host }}:{{ org }}/"
+{%- if ent.host != target_host %}
+  insteadOf = "ssh://git@{{ target_host }}:{{ target_port }}/{{ org }}/"
+{%- endif %}
 
 {% endfor -%}
 {%- endfor %}
