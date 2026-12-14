@@ -2,6 +2,13 @@
 vars:
   git:
     ssh_rewrite: true
+    rewrites:
+      - url: ssh://git@git.example.com:3222/
+        insteadOf:
+          - git@git.example.com
+          - https://git.example.com
+      - host: git.other.example.com
+        port: 22
     user:
       name: "John Doe"
       email: "john.doe@example.com"

@@ -66,9 +66,18 @@ tasks:
         - --to=${{ facts.local_bin_path }}
 
   - name: Install Tealdeer
-    cargo:
-      package: tealdeer
+    xget:
+      package: tealdeer-rs/tealdeer
       state: ${{ package.state }}
+      args:
+        - --to=${{ facts.local_bin_path }}
+        - --binary=tldr
+        - --ignore=".sbom.json"
+        - --ignore=".sha256"
+        
+    # cargo:
+    #   package: tealdeer
+    #   state: ${{ package.state }}
 
   - name: Install Dust
     tags: 
