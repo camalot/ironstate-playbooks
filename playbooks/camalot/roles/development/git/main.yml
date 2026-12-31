@@ -68,3 +68,48 @@ tasks:
         vars:
           git: ${{ git | default({}) }}
       dest: ~/.gitconfig
+
+
+  - name: Render commercial GitHub SSH host
+    tags:
+      - development
+      - development.github
+      - development.github.ssh
+      - development.git
+      - ssh
+      - git
+    when: github.commercial is defined
+    ssh_host_block:
+      create: true
+      dest: ~/.ssh/config
+      marker_name: github-commercial
+      defaults:
+        user: git
+        identities_only: 'yes' # yaml-lint disable truthy
+        host: github.com
+        host_name: github.com
+      hosts: ${{ github.commercial | default([]) }}
+        # - comment: "Commercial github"
+        #   host: ${{ github.commercial.host }}
+        #   identity_file: ${{ github.commercial.identity_file }}
+        #   identity_files: ${{ github.commercial.identity_files }}
+        #   user: git
+        #   identities_only: yes
+
+  - name: Render enterprise GitHub SSH hosts
+    tags:
+      - development.github
+      - development.github.ssh
+      - development.git
+      - ssh
+      - git
+    when: github.enterprise is defined
+    ssh_host_block:
+      create: true
+      dest: ~/.ssh/config
+      marker_name: github-enterprise
+      comment_template: "Enterprise: {host} (orgs: {orgs})"
+      defaults:
+        user: git
+        identities_only: 'yes' # yaml-lint disable truthy
+      hosts: ${{ github.enterprise | default([]) }}
