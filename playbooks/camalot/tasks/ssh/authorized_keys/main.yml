@@ -8,7 +8,7 @@ tasks:
       - inputs.name is defined
       - inputs.name | length > 0
     actions:
-        blockinfile:
+      - blockinfile:
           dest: "${{ inputs.target_file | default('~/.ssh/authorized_keys') }}"
           marker_name: "ssh-authorized-keys-${{ inputs.name }}"
           block: "${{ inputs.block }}"
