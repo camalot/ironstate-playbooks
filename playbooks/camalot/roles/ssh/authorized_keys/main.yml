@@ -2,46 +2,64 @@
 
 tasks:
   # ssh.authorized_keys is a list of entries, each one of:
-  #   - github_user: <name>   -> fetched from https://github.com/<name>.keys
-  #   - public_key: <content> -> used as-is
-  #   - file: <path>          -> local file's content
+  #   - dot_keys:             -> fetched from https://<domain>/<user>.keys
+  #       domain: <domain>
+  #       user: <user>
+  #       state: present|absent
+  #   - public_key: 
+  #       key: <content> -> used as-is
+  #       state: present|absent
+  #   - file: 
+  #       path: <path>          -> local file's content
+  #       state: present|absent
   # looped so any mix of the three, and more than one of each, can coexist -
   # each gets its own marker-delimited block (via 'marker_name') so one
   # entry's block never overwrites another's.
   - name: Add public keys to authorized_keys
     tags:
       - ssh
-    when: ssh.authorized_keys is defined
+    when: 
+      - ssh.authorized_keys is defined
     items: "${{ vars.ssh.authorized_keys }}"
     actions:
-      - name: Add GitHub user's public key(s) to authorized_keys
-        when: "${{ item.github_user is defined }}"
-        blockinfile:
-          dest: ~/.ssh/authorized_keys
-          marker_name: "github-${{ item.github_user }}"
-          block: "${{ lookup('url', 'https://github.com/', item.github_user, '.keys') }}"
-          create: true
-          state: present
+
+      - name: Add dot_keys public key to authorized_keys
+        when:
+          - "${{ item.dot_keys is defined }}"
+        include:
+          name: tasks/ssh/authorized_keys
+          with:
+            state: ${{ item.dot_keys.state | default('present') }}
+            block: "${{ lookup('url', 'https://', item.dot_keys.domain, '/', item.dot_keys.user, '.keys') }}"
+            name: "dot_keys-${{ item.dot_keys.domain }}-${{ item.dot_keys.user }}"
+            target_file: "~/.ssh/authorized_keys"
 
       - name: Add raw public key to authorized_keys
-        when: 
+        when:
           - "${{ item.public_key is defined }}"
-          - "${{ item.public_key | length > 0 }}"
-        blockinfile:
-          dest: ~/.ssh/authorized_keys
-          marker_name: "${{ item.public_key | sha1 }}"
-          block: "${{ item.public_key }}"
-          create: true
-          state: present
+          - "${{ item.public_key.key is defined }}"
+          - "${{ item.public_key.key | length > 0 }}"
+        include:
+          name: tasks/ssh/authorized_keys
+          with:
+            state: ${{ item.public_key.state | default('present') }}
+            block: "${{ item.public_key.key }}"
+            name: "${{ item.public_key.key | sha1 }}"
+            target_file: "~/.ssh/authorized_keys"
 
-      - name: Add public key from file to authorized_keys
-        when: "${{ item.file is defined }}"
-        blockinfile:
-          dest: ~/.ssh/authorized_keys
-          marker_name: "file-${{ item.file | basename }}"
-          block: "${{ lookup('file', item.file) }}"
-          create: true
-          state: present
+      - name: Add file public key to authorized_keys
+        when:
+          - "${{ item.file is defined }}"
+          - "${{ item.file.path is defined }}"
+          - "${{ item.file.path | exists }}"
+          - "${{ item.file.path | not_private_key }}"
+        include:
+          name: tasks/ssh/authorized_keys
+          with:
+            state: ${{ item.file.state | default('present') }}
+            block: "${{ lookup('file', item.file.path) }}"
+            name: "${{ item.file.path }}"
+            target_file: "~/.ssh/authorized_keys"
 
   - name: Add public keys to administrators_authorized_keys
     tags:
@@ -49,31 +67,41 @@ tasks:
     when: ssh.administrators_authorized_keys is defined
     items: "${{ vars.ssh.administrators_authorized_keys }}"
     actions:
-      - name: Add GitHub user's public key(s) to administrators_authorized_keys
-        when: "${{ item.github_user is defined }}"
-        blockinfile:
-          dest: ~/.ssh/administrators_authorized_keys
-          marker_name: "github-${{ item.github_user }}"
-          block: "${{ lookup('url', 'https://github.com/', item.github_user, '.keys') }}"
-          create: true
-          state: present
+
+      - name: Add dot_keys public keys to administrators_authorized_keys
+        when:
+          - "${{ item.dot_keys is defined }}"
+        include:
+          name: tasks/ssh/authorized_keys
+          with:
+            state: ${{ item.dot_keys.state | default('present') }}
+            block: "${{ lookup('url', 'https://', item.dot_keys.domain, '/', item.dot_keys.user, '.keys') }}"
+            name: "dot_keys-${{ item.dot_keys.domain }}-${{ item.dot_keys.user }}"
+            target_file: "~/.ssh/administrators_authorized_keys"
 
       - name: Add raw public key to administrators_authorized_keys
-        when: 
+        when:
           - "${{ item.public_key is defined }}"
-          - "${{ item.public_key | length > 0 }}"
-        blockinfile:
-          dest: ~/.ssh/administrators_authorized_keys
-          marker_name: "${{ item.public_key | sha1 }}"
-          block: "${{ item.public_key }}"
-          create: true
-          state: present
+          - "${{ item.public_key.key is defined }}"
+          - "${{ item.public_key.key | length > 0 }}"
+        include:
+          name: tasks/ssh/authorized_keys
+          with:
+            block: "${{ item.public_key.key }}"
+            name: "${{ item.public_key.key | sha1 }}"
+            state: ${{ item.public_key.state | default('present') }}
+            target_file: "~/.ssh/administrators_authorized_keys"
 
-      - name: Add public key from file to administrators_authorized_keys
-        when: "${{ item.file is defined }}"
-        blockinfile:
-          dest: ~/.ssh/administrators_authorized_keys
-          marker_name: "file-${{ item.file | basename }}"
-          block: "${{ lookup('file', item.file) }}"
-          create: true
-          state: present
+      - name: Add file public key to administrators_authorized_keys
+        when:
+          - "${{ item.file is defined }}"
+          - "${{ item.file.path is defined }}"
+          - "${{ item.file.path | exists }}"
+          - "${{ item.file.path | not_private_key }}"
+        include:
+          name: tasks/ssh/authorized_keys
+          with:
+            state: ${{ item.file.state | default('present') }}
+            block: "${{ lookup('file', item.file.path) }}"
+            name: "${{ item.file.path }}"
+            target_file: "~/.ssh/administrators_authorized_keys"

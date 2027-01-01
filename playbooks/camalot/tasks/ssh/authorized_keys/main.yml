@@ -1,0 +1,16 @@
+---
+
+tasks:
+  - name: "ssh authorized_keys: ${{ inputs.name }}"
+    when: 
+      - inputs.block is defined
+      - inputs.block | length > 0
+      - inputs.name is defined
+      - inputs.name | length > 0
+    actions:
+        blockinfile:
+          dest: "${{ inputs.target_file | default('~/.ssh/authorized_keys') }}"
+          marker_name: "ssh-authorized-keys-${{ inputs.name }}"
+          block: "${{ inputs.block }}"
+          create: true
+          state: "${{ inputs.state | default('present') }}"

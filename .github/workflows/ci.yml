@@ -24,17 +24,17 @@ jobs:
       checks: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: ./.github/actions/validate-playbooks
+      - uses: $/.github/actions/validate-playbooks
         with:
           playbooks-path: 'playbooks'
 
       - name: Lint Codebase
-        uses: camalot/actions/smells/lint@v1
+        uses: camalot/actions/smells/lint@v1.9.1
         with:
           token: ${{ github.token }}
           default_branch: main
