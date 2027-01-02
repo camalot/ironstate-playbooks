@@ -20,7 +20,8 @@ playbooks/
 !playbooks/camalot/
 !playbooks/camalot/**
 
-inventory
+inventory/**
+!inventory/example.yml
 
 **/variables/**
 !**/variables/.gitkeep

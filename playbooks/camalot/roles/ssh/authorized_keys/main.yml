@@ -70,7 +70,7 @@ tasks:
       name: ssh_administrators_authorized_keys_path
       value: "${{ lookup('env', 'ProgramData') }}/ssh/administrators_authorized_keys"
 
-  - name: LOG
+  - name: Log SSH administrators authorized keys path
     when:
       - facts.os_family == "windows"
       - facts.ssh_administrators_authorized_keys_path is defined
@@ -78,7 +78,7 @@ tasks:
       message: "SSH administrators authorized keys path: ${{ facts.ssh_administrators_authorized_keys_path }}"
       level: info
 
-  - name: TEST
+  - name: Check SSH administrators authorized keys path
     when:
       - facts.os_family == "windows"
       - facts.ssh_administrators_authorized_keys_path is defined

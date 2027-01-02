@@ -63,10 +63,65 @@ vars:
         # use snake_case for keys and values, and use underscores for multi-word keys
         # identity_files becomes multiple entries of identity_file, and identities_only is a boolean value
     authorized_keys:
-      - github_user: fake_user
-      - file: /path/to/public_key.pub
-      - public_key: ssh-ed25519 ...
+      - dot_keys: 
+          domain: github.com
+          user: fake_user
+          state: present
+      - file: 
+          path: /path/to/public_key.pub
+          state: present
+      - public_key: 
+          key: ssh-ed25519 ...
+          state: present
     administrators_authorized_keys:
-      - github_user: fake_user
-      - file: /path/to/public_key.pub
-      - public_key: ssh-ed25519 ...
+      - dot_keys: 
+          domain: github.com
+          user: fake_user
+          state: present
+      - file: 
+          path: /path/to/public_key.pub
+          state: present
+      - public_key: 
+          key: ssh-ed25519 ...
+          state: present
+
+    # known_hosts:
+    #   cleanup: true
+    #   entries:
+    #     - hostnames:
+    #         - github.com
+    #       key: |
+    #         ${{ lookup('url', 'https://api.github.com/meta', facts.github_url_headers) | from_json | json_query('.ssh_keys') | concat("\n") }}
+    #     - hostnames:
+    #         - example.com
+    #       key: |
+    #         ssh-ed25519 AAAAC3NzaC1lZDI1N ...
+    #     - key: ${{ lookup('file', '/path/to/known_hosts') }}
+    #     - key: ${{ lookup('url', 'https://example.com/known_hosts') }}
+    #     - hostnames:
+    #         - another.example.com
+    #       keyscan:
+    #         hash: true    # optional; adds -H
+    #         types:        # optional; -t is omitted when unset
+    #           - ed25519
+    #           - ecdsa
+    #           - rsa
+    #  
+    #     - hostnames:
+    #         - old.example.com
+    #       state: absent   # removes this host list's blocks; 'key'/'keyscan' not needed
+    #
+    # Blocks are identified by the hostnames (by the key itself when there are
+    # none), so use one entry per host list, with 'key' or 'keyscan' ('key'
+    # wins if both are set). Changing the list, including its
+    # order, leaves the old block behind: set 'state: absent' before editing it.
+    #
+    # keyscan only scans again when its hostnames, types or hash change, and
+    # then replaces the block. To pick up rotated host keys, delete the block.
+    known_hosts:
+      cleanup: true
+      entries:
+        - hostnames:
+            - github.com
+          key: |
+            ${{ lookup('url', 'https://api.github.com/meta', facts.github_url_headers) | from_json | json_query('.ssh_keys') | concat("\n") }}

@@ -1,21 +1,205 @@
 ---
+tags:
+  - ssh
+  - ssh.known_hosts
 tasks:
-  - name: Add host keys to known_hosts
-    tags:
-      - ssh
-      - ssh.known_hosts
-    when: ssh.known_hosts is defined
-    items: "${{ vars.ssh.known_hosts | default([]) }}"
-    actions:
-      - name: Add GitHub public key(s) to known_hosts
-        when: "${{ item.key is defined }}"
-        tags:
-          - ssh
-          - ssh.known_hosts
 
+
+    # known_hosts:
+    #   - hostnames:
+    #       - github.com
+    #     key: |
+    #       ${{ lookup('url', 'https://api.github.com/meta', facts.github_url_headers) | from_json | json_query('.ssh_keys') | concat("\n") }}
+    #   - hostnames:
+    #       - example.com
+    #     key: |
+    #       ssh-ed25519 AAAAC3NzaC1lZDI1N ...
+    #   - key: ${{ lookup('file', '/path/to/known_hosts') }}
+    #   - key: ${{ lookup('url', 'https://example.com/known_hosts') }}
+    #   - hostnames:
+    #       - another.example.com
+    #     keyscan:
+    #       hash: true    # optional; adds -H
+    #       types:        # optional; -t is omitted when unset
+    #         - ed25519
+    #         - ecdsa
+    #         - rsa
+    #
+    #   - hostnames:
+    #       - old.example.com
+    #     state: absent   # removes this host list's blocks; 'key'/'keyscan' not needed
+    #
+    # Blocks are identified by the hostnames (by the key itself when there are
+    # none), so use one entry per host list, with 'key' or 'keyscan' ('key'
+    # wins if both are set). Changing the list, including its
+    # order, leaves the old block behind: set 'state: absent' before editing it.
+    #
+    # keyscan only scans again when its hostnames, types or hash change, and
+    # then replaces the block. To pick up rotated host keys, delete the block.
+
+  - name: Add host keys to known_hosts
+    when: 
+      - ssh.known_hosts is defined
+    items: "${{ vars.ssh.known_hosts.entries | default([]) }}"
+    actions:
+      # Also removes scanned blocks when absent: both kinds share the marker name.
+      - name: Add host public key(s) to known_hosts
+        when: "${{ item.key is defined or item.state == 'absent' }}"
         blockinfile:
           dest: ~/.ssh/known_hosts
-          marker_name: "${{ item.key | sha1 }}"
+          marker_name: "${{ item.hostnames | default(item.key) | concat(' ') | sha1 }}"
           block: "${{ item.key | split('\n') | prefix(item.hostnames | default([]) | concat(' ')) | concat('\n') }}"
           create: true
-          state: present
+          state: ${{ item.state | default('present') }}
+
+      - name: Scan host keys
+        # Inside this group, 'when' included, 'item' is the command line and 'parent.item' the host entry.
+        when: "${{ parent.item.keyscan is defined and parent.item.key is not defined and parent.item.hostnames is defined and parent.item.state != 'absent' }}"
+        with: >-
+          ssh-keyscan -T 5
+          ${{ item.keyscan.types | concat(',') | quote | prefix('-t') }}
+          ${{ item.keyscan.hash | default(false) | ternary('-H', '') }}
+          ${{ item.hostnames | concat(' ') }}
+        actions:
+          - name: Run ssh-keyscan
+            id: keyscan
+            when: (item | sha1 | prefix('# ssh-keyscan')) not in (lookup('file', '~/.ssh/known_hosts') | default(''))
+            shell:
+              command: "${{ item }}"
+              silent: true
+
+          # Same marker guard as the scan, so 'keyscan' is never a previous entry's result.
+          - name: Add scanned host key(s) to known_hosts
+            when:
+              - (item | sha1 | prefix('# ssh-keyscan')) not in (lookup('file', '~/.ssh/known_hosts') | default(''))
+              - keyscan.stdout is defined and keyscan.stdout != ''
+            blockinfile:
+              dest: ~/.ssh/known_hosts
+              marker_name: "${{ parent.item.hostnames | concat(' ') | sha1 }}"
+              # The comment records which command produced the block.
+              block: "# ssh-keyscan ${{ item | sha1 }}\n${{ keyscan.stdout_lines | concat('\n') }}"
+              create: true
+              state: present
+
+  # Best effort: a line removed from a block that an entry still owns comes back
+  # on the next run. Entries match on host field, key type and key, so a hashed
+  # line only matches an identical one.
+  - name: Dedupe and clean ~/.ssh/known_hosts
+    when: 
+      - ssh.known_hosts is defined
+      - ssh.known_hosts.cleanup | enabled()
+    actions:
+      - name: Dedupe known_hosts (PowerShell)
+        when: facts.platform == 'windows'
+        shell:
+          type: pwsh
+          command: |
+            $ErrorActionPreference = 'Stop'
+            $path = Join-Path $HOME '.ssh/known_hosts'
+            if (-not (Test-Path $path)) { exit 0 }
+            $text = [IO.File]::ReadAllText($path)
+            $eol = if ($text.Contains("`r`n")) { "`r`n" } else { "`n" }
+            $lines = $text -split "`r?`n"
+
+            # Which line to keep per entry: the last managed one, else the first.
+            $id = @{}
+            $keep = [Collections.Generic.Dictionary[string, int]]::new([StringComparer]::Ordinal)
+            $managed = $false
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+              $line = $lines[$i]
+              if ($line -clike '# BEGIN IRONSTATE MANAGED *') { $managed = $true }
+              if ($line -clike '# END IRONSTATE MANAGED *') { $managed = $false }
+              if ($line -match '^\s*(#|$)') { continue }
+              $fields = -split $line
+              $count = if ($fields[0].StartsWith('@')) { 4 } else { 3 }
+              $id[$i] = ($fields | Select-Object -First $count) -join ' '
+              if ($managed -or -not $keep.ContainsKey($id[$i])) { $keep[$id[$i]] = $i }
+            }
+
+            $out = [Collections.Generic.List[string]]::new()
+            $block = $null
+            $blank = $false
+            $keys = 0
+            for ($i = 0; $i -lt $lines.Count; $i++) {
+              $line = $lines[$i]
+              if ($id.ContainsKey($i) -and $keep[$id[$i]] -ne $i) { continue }
+              if ($line -clike '# BEGIN IRONSTATE MANAGED *') { $block = [Collections.Generic.List[string]]::new(); $keys = 0 }
+              if ($null -ne $block) {
+                $block.Add($line)
+                if ($id.ContainsKey($i)) { $keys++ }
+                if ($line -cnotlike '# END IRONSTATE MANAGED *') { continue }
+                if ($keys) {
+                  if ($blank -and $out.Count) { $out.Add('') }
+                  $out.AddRange($block)
+                  $blank = $false
+                }
+                $block = $null
+              } elseif ($line -match '^\s*$') {
+                $blank = $true
+              } else {
+                if ($blank -and $out.Count) { $out.Add('') }
+                $out.Add($line)
+                $blank = $false
+              }
+            }
+            # An unterminated block is left as it was.
+            if ($null -ne $block) { $out.AddRange($block) }
+
+            $new = if ($out.Count) { ($out -join $eol) + $eol } else { '' }
+            if ($new -cne $text) {
+              Copy-Item $path "$path.bak" -Force
+              [IO.File]::WriteAllText($path, $new)
+              "cleaned $path (backup: $path.bak)"
+            }
+
+      - name: Dedupe known_hosts (sh)
+        when: facts.platform != 'windows'
+        shell:
+          type: sh
+          command: |
+            set -eu
+            path="$HOME/.ssh/known_hosts"
+            [ -f "$path" ] || exit 0
+            tmp=$(mktemp)
+            trap 'rm -f "$tmp"' EXIT
+
+            awk '
+              { sub(/\r$/, ""); line[NR] = $0 }
+              /^# BEGIN IRONSTATE MANAGED / { managed = 1 }
+              /^# END IRONSTATE MANAGED / { managed = 0 }
+              # Which line to keep per entry: the last managed one, else the first.
+              !/^[ \t]*(#|$)/ {
+                k = $1 " " $2 " " $3
+                if ($1 ~ /^@/) k = k " " $4
+                id[NR] = k
+                if (managed || !(k in keep)) keep[k] = NR
+              }
+              function separate() { if (blank && written) print ""; blank = 0; written = 1 }
+              END {
+                for (i = 1; i <= NR; i++) {
+                  s = line[i]
+                  if ((i in id) && keep[id[i]] != i) continue
+                  if (s ~ /^# BEGIN IRONSTATE MANAGED /) { inblock = 1; n = 0; keys = 0 }
+                  if (inblock) {
+                    block[++n] = s
+                    if (i in id) keys++
+                    if (s !~ /^# END IRONSTATE MANAGED /) continue
+                    if (keys) { separate(); for (j = 1; j <= n; j++) print block[j] }
+                    inblock = 0
+                  } else if (s ~ /^[ \t]*$/) {
+                    blank = 1
+                  } else {
+                    separate()
+                    print s
+                  }
+                }
+                # An unterminated block is left as it was.
+                if (inblock) for (j = 1; j <= n; j++) print block[j]
+              }
+            ' "$path" > "$tmp"
+
+            if ! cmp -s "$tmp" "$path"; then
+              cp -p "$path" "$path.bak"
+              cat "$tmp" > "$path"
+              echo "cleaned $path (backup: $path.bak)"
+            fi
