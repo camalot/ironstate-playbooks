@@ -1,0 +1,25 @@
+---
+
+vars:
+  ssh:
+    authorized_keys:
+      - dot_keys:
+          domain: github.com
+          user: camalot
+          state: present
+      # this only works if the public key file exists on the local filesystem of the target machine.
+      # - file:
+      #     path: "~/.ssh/id_rsa.pub"
+      #     state: present
+    administrators_authorized_keys:
+      - dot_keys:
+          domain: github.com
+          user: camalot
+          state: present
+
+tasks:
+  - name: Include ssh Role
+    include:
+      name: roles/ssh
+    when:
+      - ssh | enabled()

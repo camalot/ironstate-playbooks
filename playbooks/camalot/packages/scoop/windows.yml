@@ -45,6 +45,11 @@ tasks:
 
 
   - name: Register Scoop Buckets
+    when:
+      - item.name is defined
+      - item.name | length > 0
+      - item.url is defined
+      - item.url | length > 0
     shell:
       type: pwsh
       command: |
